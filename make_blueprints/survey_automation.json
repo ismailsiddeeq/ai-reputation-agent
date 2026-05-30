@@ -1,0 +1,59 @@
+{
+  "name": "AI Reputation Agent - Post-Service Survey",
+  "description": "Sends automated satisfaction surveys after service, routes responses",
+  "flow": [
+    {
+      "id": 1,
+      "module": "airtable:WatchRecords",
+      "name": "Watch for New Completed Services",
+      "description": "Triggers when a new service is marked 'Completed' in the Services table",
+      "parameters": {
+        "base_id": "YOUR_BASE_ID",
+        "table": "Services",
+        "trigger_field": "Status",
+        "trigger_value": "Completed"
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:Sleep",
+      "name": "Wait 2 Hours",
+      "description": "Gives customer time to get home before receiving survey",
+      "parameters": {
+        "duration": 7200
+      }
+    },
+    {
+      "id": 3,
+      "module": "openai:CreateChatCompletion",
+      "name": "Generate Survey Message",
+      "description": "Creates personalized post-service check-in",
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "system_message": "Write customer follow-ups that sound genuinely caring, not automated.",
+        "user_message": "Write a short post-service SMS (under 160 chars) for {{1.Customer Name}} who just had {{1.Service Type}} at {{1.Business Name}}. Ask how it went, ask them to reply 1-5 rating. Warm, casual tone.",
+        "temperature": 0.7,
+        "max_tokens": 80
+      }
+    },
+    {
+      "id": 4,
+      "module": "twilio:SendSMS",
+      "name": "Send Survey SMS",
+      "description": "Sends the personalized survey via SMS",
+      "parameters": {
+        "to": "{{1.Customer Phone}}",
+        "body": "{{3.choices[0].message.content}}"
+      },
+      "note": "Alternative: use email via SendGrid/Gmail module"
+    }
+  ],
+  "response_handling": {
+    "description": "Set up a separate scenario to handle incoming SMS replies",
+    "routing": {
+      "rating_4_5": "Send Google Review link + thank you",
+      "rating_3": "Send follow-up asking what could improve",
+      "rating_1_2": "Alert business owner + send recovery message"
+    }
+  }
+}
